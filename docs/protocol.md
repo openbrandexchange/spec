@@ -434,14 +434,23 @@ Added by [proposal 0009](proposals/0009-collection-documents.md) (draft, target 
 - **Prices.** OBX carries no prices as data (§1); a document may show them. `prices` is `none` (no prices), `retail` (recommended retail prices) or `wholesale` (the caller's own purchase prices). Wholesale prices are only for **logged-in retailers**: a person of a retailer the brand allows, signed in to the brand's portal (a node with `portal` MAY accept that portal session on these two endpoints). An API client (client credentials, or any token without a signed-in person) never gets them. A node MUST NOT list or serve a `wholesale` document to any other caller (`403 forbidden` for one that asks), MUST serve it with `Cache-Control: private, no-store`, MUST NOT give its signed URL more than 5 minutes, and MUST NOT put one retailer's prices in a document another caller can reach. Without credentials there are no documents at all (`401`).
 - **Changes.** When what a document shows changes for reasons other than the products themselves (layout, editorial pages, a new language), the node writes an `upsert` of the collection; a consumer that keeps documents compares `updated_at`.
 
+### 5.12 Product sets
+
+Added by [proposal 0011](proposals/0011-product-sets.md) (draft, target 0.4). With the capability `sets` a brand publishes curated outfits / product sets ([Set](../schemas/Set.json)) pairing two or more visible product colours, and derives `related_gtins` on [Variant](../schemas/Variant.json).
+
+- **Members.** Each member of `Set.members` identifies a paired product colour (`product_id`, `color_code`, 1-based `position`) and carries `gtins`: all normalised GTIN-14 codes of that member's visible variants, so a consumer can match the set against its own catalog by barcode even when it stocks only a subset of sizes.
+- **Visibility follows §5.8.** Only members visible to the caller appear in `Set.members`; a set is visible only when its `brand_id` is in the caller's grant and at least two members are visible. A hidden set is omitted from `/sets`, `/changes` and `related_gtins`, and `GET /obx/v1/sets/{id}` answers `404 not_found`.
+- **Derived `Variant.related_gtins`.** Optional list of unique normalised GTIN-14 codes of other product colours paired with this variant's colour in visible sets (newest set first, then member `position`, never including this variant's own colour): one representative GTIN-14 per related colour, preferring a visible variant of the same `size` (and `size_length`) when present, else the related colour's first visible GTIN. `null` when the variant belongs to no visible set.
+- **Change feed.** Visible sets carry `type: set` entries in `/changes` (after `asset` in a snapshot), with `delete` tombstones when a set disappears or drops below two visible members.
+
 ## 6. The change feed
 
 `GET /obx/v1/changes?cursor=<opaque>&limit=<1..500, default 100>` returns a [ChangesPage](../schemas/ChangesPage.json): `changes`, `next_cursor` (always present), `has_more` and `phase`.
 
-Each [Change](../schemas/Change.json) has `seq`, `type` (`brand`, `collection`, `product`, `variant`, `asset`, `grant`), `op` (`upsert`, `delete`), `id`, `external_id`, `brand_id`, `product_id` (variants and assets), `updated_at`, and on upserts `data`: the **current** representation of the object (products without `variants`/`assets`).
+Each [Change](../schemas/Change.json) has `seq`, `type` (`brand`, `collection`, `product`, `variant`, `asset`, `set`, `grant`), `op` (`upsert`, `delete`), `id`, `external_id`, `brand_id`, `product_id` (variants and assets), `updated_at`, and on upserts `data`: the **current** representation of the object (products without `variants`/`assets`).
 
 ### 6.1 Snapshot, then live
-- **Without a cursor** the node starts a **snapshot**: one `upsert` for every object currently visible to the caller, ordered brands, collections, products, variants, assets (by `id` within a type), `phase: "snapshot"`. The node remembers the highest `seq` at the start (the high-water mark).
+- **Without a cursor** the node starts a **snapshot**: one `upsert` for every object currently visible to the caller, ordered brands, collections, products, variants, assets, sets (by `id` within a type), `phase: "snapshot"`. The node remembers the highest `seq` at the start (the high-water mark).
 - When the snapshot is exhausted the feed continues **live** from the high-water mark. Pages never mix phases; the last snapshot page has `has_more: true`, so the first page with `phase: "live"` tells the consumer the snapshot is complete. A consumer MAY then delete local objects from this node that it did not see during the snapshot (mark and sweep). Snapshot entries carry the object's latest `seq`.
 - **With a cursor** the node returns entries after it. Entries appear in `seq` order.
 - While `has_more` is `true`, request the next page immediately with `next_cursor` ([§2.1](#pagination)). When `has_more` is `false`, poll again later with `next_cursor` (RECOMMENDED no more than once per 60 s, or immediately on a `changes.available` webhook, [§2.2](#notifications)).
@@ -473,6 +482,7 @@ A `grant` entry (`data`: the new Grant) with `resync: true` means the visible se
 | `GET /obx/v1/products/{id}` | ProductDetail, `ETag`, `If-None-Match` |
 | `GET\|POST /obx/v1/products:by-gtin` | GTIN lookup (below) |
 | `GET /obx/v1/collections`, `GET /obx/v1/collections/{id}` | released collections (capability `collections`, [5.10](#510-collections)) |
+| `GET /obx/v1/sets`, `GET /obx/v1/sets/{id}` | visible product sets / outfits (capability `sets`, [5.12](#512-product-sets)) |
 | `GET /obx/v1/assets/{id}` | one Asset (fresh signed URLs) |
 | `GET /obx/v1/assets/{id}/renditions/{name}` | bytes (section 5.5) |
 

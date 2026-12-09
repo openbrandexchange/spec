@@ -737,6 +737,121 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /obx/v1/sets:
+    get:
+      tags:
+        - Catalog
+      operationId: listSets
+      summary: Product sets visible to the caller (capability `sets`, proposal 0011)
+      description: |
+        **Paginated.** One response is one page of at most `limit` brand-curated outfits/sets,
+        ordered by `id` ascending (keyset pagination). Repeat the request with `cursor=<next_cursor>`
+        until `next_cursor` is `null`. Only visible members appear; sets with fewer than two visible
+        members are omitted.
+      parameters:
+        - name: ids
+          in: query
+          description: Comma-separated set ids (max 100). Other filters are ignored when set.
+          schema:
+            type: string
+        - name: brand_id
+          in: query
+          schema:
+            $ref: "#/components/schemas/Id"
+        - name: updated_since
+          in: query
+          description: Sets updated at or after this time.
+          schema:
+            $ref: "#/components/schemas/DateTime"
+        - $ref: "#/components/parameters/Cursor"
+        - name: limit
+          in: query
+          description: Page size, default 25, clamped to `limits.products_page_max` (at most 100).
+          schema:
+            type: integer
+            minimum: 1
+            default: 25
+        - $ref: "#/components/parameters/Lang"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: A page of visible product sets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - next_cursor
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Set"
+                  next_cursor:
+                    oneOf:
+                      - $ref: "#/components/schemas/Cursor"
+                      - type: "null"
+        "400":
+          $ref: "#/components/responses/CursorInvalid"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /obx/v1/sets/{id}:
+    get:
+      tags:
+        - Catalog
+      operationId: getSet
+      summary: One product set (capability `sets`, proposal 0011)
+      description: A set outside the grant, or with fewer than two visible members, is `404 not_found`.
+      parameters:
+        - $ref: "#/components/parameters/IdPath"
+        - $ref: "#/components/parameters/Lang"
+        - $ref: "#/components/parameters/AcceptLanguage"
+      responses:
+        "200":
+          description: The product set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Set"
+              examples:
+                look:
+                  summary: A two-piece outfit set
+                  value:
+                    id: set_101
+                    external_id: look-01
+                    brand_id: brd_maison_noor
+                    name:
+                      en: Look 01
+                      nl: Look 01
+                    members:
+                      - product_id: prd_mn_1001
+                        color_code: NVY
+                        gtins:
+                          - "02000100101018"
+                          - "02000100101025"
+                          - "02000100101032"
+                        position: 1
+                      - product_id: prd_mn_1004
+                        color_code: IND
+                        gtins:
+                          - "02000100401019"
+                          - "02000100401026"
+                          - "02000100401033"
+                        position: 2
+                    updated_at: 2026-11-28T09:00:00Z
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /obx/v1/products:
     get:
       tags:
@@ -1719,7 +1834,7 @@ components:
           items:
             type: string
             pattern: ^[a-z][a-z0-9_.-]*$
-          description: "Supported optional features. Defined: changes, products, by_gtin, renditions, exports, webhooks, usage, access_requests, ingest, ingest.server_renditions, ingest.direct_upload, portal, collections, collections.scheduled_release. Unknown values MUST be ignored."
+          description: "Supported optional features. Defined: changes, products, by_gtin, renditions, exports, webhooks, usage, access_requests, ingest, ingest.server_renditions, ingest.direct_upload, portal, collections, collections.scheduled_release, documents, language_selection, sets. Unknown values MUST be ignored."
           uniqueItems: true
         brands:
           type: array
@@ -2801,6 +2916,14 @@ components:
           anyOf:
             - $ref: "#/components/schemas/Measurements"
             - type: "null"
+        related_gtins:
+          anyOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/Gtin14"
+              uniqueItems: true
+            - type: "null"
+          description: "Proposal 0011 (optional member): normalised GTIN-14 codes of related products paired with this variant's colour in visible product sets (one representative GTIN-14 per related product colour, preferring the same size when available, never including this variant's own colour)."
         updated_at:
           $ref: "#/components/schemas/DateTime"
         language_fallbacks:
@@ -3280,6 +3403,70 @@ components:
       additionalProperties: false
       patternProperties:
         ^x-[a-z0-9]+-[a-z0-9_-]+$: true
+    Set:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      $id: https://openbrandexchange.com/schemas/v0.3/Set.json
+      type: object
+      title: Set
+      description: A brand-curated outfit or product set pairing two or more visible product colours (proposal 0011). Only visible members appear; a set with fewer than two visible members is not visible to retailers.
+      properties:
+        id:
+          $ref: "#/components/schemas/Id"
+        external_id:
+          $ref: "#/components/schemas/ExternalId"
+        brand_id:
+          $ref: "#/components/schemas/Id"
+        name:
+          anyOf:
+            - $ref: "#/components/schemas/LocalizedText"
+            - type: "null"
+          description: Optional display name of the outfit or set.
+        members:
+          type: array
+          minItems: 2
+          description: Visible product colours in this set, ordered by position ascending.
+          items:
+            type: object
+            properties:
+              product_id:
+                $ref: "#/components/schemas/Id"
+              color_code:
+                type:
+                  - string
+                  - "null"
+                maxLength: 64
+                description: Colour code of the paired product (matches Variant.color.code), or null when the whole product is referenced.
+              gtins:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Gtin14"
+                uniqueItems: true
+                description: Normalised GTIN-14 codes of the visible variants of this member, so a consumer can match the member against its own catalog by barcode even when it only carries a subset of sizes.
+              position:
+                type: integer
+                minimum: 1
+                description: 1-based display order of the member within the set.
+            required:
+              - product_id
+              - gtins
+              - position
+            additionalProperties: false
+            patternProperties:
+              ^x-[a-z0-9]+-[a-z0-9_-]+$: true
+        updated_at:
+          $ref: "#/components/schemas/DateTime"
+        language_fallbacks:
+          $ref: "#/components/schemas/LanguageFallbacks"
+          description: "Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language."
+      required:
+        - id
+        - external_id
+        - brand_id
+        - members
+        - updated_at
+      additionalProperties: false
+      patternProperties:
+        ^x-[a-z0-9]+-[a-z0-9_-]+$: true
     Change:
       $schema: https://json-schema.org/draft/2020-12/schema
       $id: https://openbrandexchange.com/schemas/v0.3/Change.json
@@ -3299,6 +3486,7 @@ components:
             - product
             - variant
             - asset
+            - set
             - grant
           description: Object type. Consumers MUST ignore entries with unknown types.
         op:
@@ -3326,13 +3514,14 @@ components:
           $ref: "#/components/schemas/DateTime"
           description: "upsert: the object's updated_at. delete: when it stopped being visible."
         data:
-          description: "Present on upsert (never on delete): the CURRENT representation (Brand, Collection, Product without variants/assets, Variant, Asset or Grant according to type)."
+          description: "Present on upsert (never on delete): the CURRENT representation (Brand, Collection, Product without variants/assets, Variant, Asset, Set or Grant according to type)."
           anyOf:
             - $ref: "#/components/schemas/Brand"
             - $ref: "#/components/schemas/Collection"
             - $ref: "#/components/schemas/Product"
             - $ref: "#/components/schemas/Variant"
             - $ref: "#/components/schemas/Asset"
+            - $ref: "#/components/schemas/Set"
             - $ref: "#/components/schemas/Grant"
         resync:
           type: boolean

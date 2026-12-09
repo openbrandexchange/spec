@@ -1,0 +1,32 @@
+{
+  "id": "set_101",
+  "external_id": "look-01",
+  "brand_id": "brd_maison_noor",
+  "name": {
+    "en": "Look 01",
+    "nl": "Look 01"
+  },
+  "members": [
+    {
+      "product_id": "prd_mn_1001",
+      "color_code": "NVY",
+      "gtins": [
+        "02000100101018",
+        "02000100101025",
+        "02000100101032"
+      ],
+      "position": 1
+    },
+    {
+      "product_id": "prd_mn_1004",
+      "color_code": "IND",
+      "gtins": [
+        "02000100401019",
+        "02000100401026",
+        "02000100401033"
+      ],
+      "position": 2
+    }
+  ],
+  "updated_at": "2026-11-28T09:00:00Z"
+}
