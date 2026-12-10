@@ -95,6 +95,21 @@
         }
       ]
     },
+    "related_gtins": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "$ref": "Common.json#/$defs/Gtin14"
+          },
+          "uniqueItems": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Proposal 0011 (optional member): normalised GTIN-14 codes of related products paired with this variant's colour in visible product sets (one representative GTIN-14 per related product colour, preferring the same size when available, never including this variant's own colour)."
+    },
     "updated_at": {
       "$ref": "Common.json#/$defs/DateTime"
     },

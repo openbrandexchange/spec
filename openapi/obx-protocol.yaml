@@ -461,6 +461,80 @@ paths:
         '429': {$ref: '#/components/responses/TooManyRequests'}
         '501': {$ref: '#/components/responses/NotImplemented'}
 
+  /obx/v1/sets:
+    get:
+      tags: [Catalog]
+      operationId: listSets
+      summary: Product sets visible to the caller (capability `sets`, proposal 0011)
+      description: |
+        **Paginated.** One response is one page of at most `limit` brand-curated outfits/sets,
+        ordered by `id` ascending (keyset pagination). Repeat the request with `cursor=<next_cursor>`
+        until `next_cursor` is `null`. Only visible members appear; sets with fewer than two visible
+        members are omitted.
+      parameters:
+        - name: ids
+          in: query
+          description: Comma-separated set ids (max 100). Other filters are ignored when set.
+          schema: {type: string}
+        - name: brand_id
+          in: query
+          schema: {$ref: '../schemas/Common.json#/$defs/Id'}
+        - name: updated_since
+          in: query
+          description: Sets updated at or after this time.
+          schema: {$ref: '../schemas/Common.json#/$defs/DateTime'}
+        - $ref: '#/components/parameters/Cursor'
+        - name: limit
+          in: query
+          description: Page size, default 25, clamped to `limits.products_page_max` (at most 100).
+          schema: {type: integer, minimum: 1, default: 25}
+        - $ref: '#/components/parameters/Lang'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: A page of visible product sets.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '../schemas/Set.json'}
+                  next_cursor:
+                    oneOf:
+                      - {$ref: '../schemas/Common.json#/$defs/Cursor'}
+                      - {type: 'null'}
+        '400': {$ref: '#/components/responses/CursorInvalid'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '501': {$ref: '#/components/responses/NotImplemented'}
+  /obx/v1/sets/{id}:
+    get:
+      tags: [Catalog]
+      operationId: getSet
+      summary: One product set (capability `sets`, proposal 0011)
+      description: A set outside the grant, or with fewer than two visible members, is `404 not_found`.
+      parameters:
+        - $ref: '#/components/parameters/IdPath'
+        - $ref: '#/components/parameters/Lang'
+        - $ref: '#/components/parameters/AcceptLanguage'
+      responses:
+        '200':
+          description: The product set.
+          content:
+            application/json:
+              schema: {$ref: '../schemas/Set.json'}
+              examples:
+                look:
+                  summary: A two-piece outfit set
+                  value: {$ref: '../fixtures/examples/Set.look-01.json'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+        '501': {$ref: '#/components/responses/NotImplemented'}
+
   /obx/v1/products:
     get:
       tags: [Catalog]
