@@ -2348,6 +2348,13 @@ components:
       minLength: 10
       maxLength: 72
       description: 10-72 characters (72 keeps bcrypt-based nodes compatible). Nodes store argon2id or bcrypt hashes only.
+    HostedBy:
+      type: object
+      description: 'Optional hoster attribution shown subtly in the portal footer (`Open Brand Exchange · hosted by <name>`). Never changes the brand''s own look.'
+      required: [name]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        url: {type: [string, 'null'], format: uri}
     PublicBranding:
       type: object
       required: [name, languages, default_language, access_requests_enabled, setup_required]
@@ -2355,6 +2362,10 @@ components:
         name: {type: string}
         logo_url: {type: [string, 'null']}
         accent_color: {type: [string, 'null'], pattern: '^#[0-9a-fA-F]{6}$'}
+        hosted_by:
+          oneOf:
+            - {$ref: '#/components/schemas/HostedBy'}
+            - {type: 'null'}
         welcome_text:
           oneOf:
             - {$ref: '../schemas/LocalizedText.json'}
@@ -3161,6 +3172,24 @@ components:
             - {type: string}
             - {$ref: '../schemas/LocalizedText.json'}
         count: {type: integer}
+        hex:
+          type: [string, 'null']
+          pattern: '^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$'
+          description: Optional colour swatch (`#RGB` or `#RRGGBB`) for colour facets.
+        cover_url:
+          type: [string, 'null']
+          description: Optional cover image URL for a collection facet (used on collection cards and rails).
+        video_count:
+          type: [integer, 'null']
+          minimum: 0
+          description: Optional count of campaign/editorial videos available for a collection facet.
+        season:
+          type: [string, 'null']
+          description: Optional season code or label (e.g. `SS27`, `AW26`) for grouping collection drops.
+        released_at:
+          type: [string, 'null']
+          format: date-time
+          description: Optional release timestamp for a collection facet (proposal 0006).
     Facets:
       type: object
       required: [brands, item_types, colors, seasons, collections, target_groups]
