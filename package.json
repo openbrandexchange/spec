@@ -21,10 +21,10 @@
     "test:site": "playwright test"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.13.0",
-    "@playwright/test": "1.63.0",
-    "@redocly/cli": "2.54.3",
-    "ajv": "8.20.0",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.1",
+    "@redocly/cli": "2.99.0",
+    "ajv": "8.21.0",
     "ajv-formats": "3.0.1",
     "exceljs": "4.4.0",
     "yaml": "2.9.1"
